@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Coordinate Finder v8</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:       #0d0d0f;
+            --surface:  #161618;
+            --panel:    #1c1c1f;
+            --card:     #242428;
+            --card-act: #2c2c32;
+            --border:   #2e2e34;
+            --border2:  #3a3a42;
+            --text:     #d8d8e0;
+            --muted:    #6b6b78;
+            --accent:   #4f8ef7;
+            --accent2:  #3a6fd4;
+            --green:    #39ff14;
+            --red:      #ff4757;
+            --red2:     #cc2233;
+            --amber:    #ffb300;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 16px 60px;
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        .header {
+            width: 95%;
+            max-width: 1600px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .header h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--accent);
+            letter-spacing: -0.5px;
+        }
+        .version-badge {
+            background: var(--accent);
+            color: #fff;
+            font-size: 9px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 999px;
+            letter-spacing: 0.5px;
+        }
+        .header-right {
+            margin-left: auto;
+            display: flex;
+            gap: 18px;
+            font-size: 11px;
+            color: var(--muted);
+            align-items: center;
+        }
+        #cursorDisplay { color: var(--amber); font-weight: 600; min-width: 120px; }
+        #zoomDisplay   { color: var(--text); }
+        .active-group-label { color: var(--green); font-weight: 600; }
+
+        /* ── Container ── */
+        .container {
+            background: var(--surface);
+            padding: 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            width: 95%;
+            max-width: 1600px;
+        }
+
+        /* ── Controls bar ── */
+        #controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            background: var(--panel);
+            padding: 12px 14px;
+            border-radius: 6px;
+            align-items: center;
+            border: 1px solid var(--border);
+            margin-bottom: 14px;
+            font-size: 11px;
+        }
+        .ctrl-group {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .ctrl-divider {
+            width: 1px;
+            height: 28px;
+            background: var(--border2);
+            margin: 0 4px;
+        }
+        label.ctrl-label { font-size: 10px; color: var(--muted); }
+
+        /* ── Buttons ── */
+        .btn {
+            padding: 6px 11px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background: var(--accent);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            font-size: 10px;
+            transition: background 0.15s, transform 0.1s;
+            white-space: nowrap;
+        }
+        .btn:hover   { background: var(--accent2); }
+        .btn:active  { transform: scale(0.96); }
+
+        .btn-danger  { background: var(--red); }
+        .btn-danger:hover { background: var(--red2); }
+
+        .btn-success { background: #1e7e34; }
+        .btn-success:hover { background: #155724; }
+
+        .btn-amber   { background: #7a5500; color: var(--amber); border: 1px solid var(--amber); }
+        .btn-amber:hover { background: #9a6d00; }
+
+        .btn-ghost   { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+        .btn-ghost:hover { background: var(--card); }
+
+        /* ── File input ── */
+        input[type="file"] { font-size: 10px; color: var(--muted); }
+
+        /* ── Number / text inputs ── */
+        input[type="number"], input[type="text"] {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border2);
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+        }
+        input[type="range"] {
+            accent-color: var(--accent);
+        }
+        input[type="checkbox"] { accent-color: var(--accent); }
+
+        /* ── Workspace ── */
+        .workspace-wrapper {
+            display: flex;
+            gap: 14px;
+            justify-content: flex-start;
+            align-items: flex-start;
+        }
+        .workspace {
+            display: grid;
+            grid-template-columns: 36px auto;
+            grid-template-rows: 36px auto;
+            border: 1px solid var(--border2);
+            border-radius: 4px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        #corner { background: var(--panel); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+        #rX { background: var(--panel); border-bottom: 1px solid var(--border); display: block; }
+        #rY { background: var(--panel); border-right: 1px solid var(--border); display: block; }
+        #canvas { cursor: crosshair; background-color: #fff; display: block; }
+
+        /* ── Side panel ── */
+        .side-panel { display: flex; flex-direction: column; gap: 10px; width: 300px; flex-shrink: 0; }
+        .panel-box {
+            background: var(--panel);
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .panel-box::-webkit-scrollbar { width: 5px; }
+        .panel-box::-webkit-scrollbar-track { background: transparent; }
+        .panel-box::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+        .panel-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        /* ── Item cards ── */
+        .item-card {
+            background: var(--card);
+            margin-bottom: 8px;
+            padding: 9px 10px;
+            border-radius: 5px;
+            font-size: 10px;
+            border-left: 3px solid var(--accent);
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        .item-card:hover { background: var(--card-act); }
+        .item-card.active {
+            border-left-color: var(--green);
+            background: var(--card-act);
+            outline: 1px solid #39ff1430;
+        }
+        .item-card-name {
+            font-weight: 600;
+            font-size: 11px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pts-badge {
+            background: var(--border2);
+            color: var(--muted);
+            font-size: 9px;
+            padding: 1px 5px;
+            border-radius: 999px;
+        }
+        .item-card.active .pts-badge { background: #39ff1420; color: var(--green); }
+        .card-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-top: 5px;
+            flex-wrap: wrap;
+        }
+        .card-label { color: var(--muted); min-width: 42px; }
+
+        /* ── Output ── */
+        .output-wrap {
+            margin-top: 14px;
+            position: relative;
+        }
+        #output {
+            padding: 14px;
+            background: #080810;
+            color: var(--green);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            width: 100%;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            white-space: pre;
+            box-sizing: border-box;
+            overflow-x: auto;
+            min-height: 60px;
+            line-height: 1.6;
+        }
+        #copyBtn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+        }
+        #copyBtn.copied { background: #1e7e34 !important; }
+
+        /* ── Snap grid toggle ── */
+        .snap-group { display: flex; gap: 6px; align-items: center; }
+
+        /* ── Credits ── */
+        .credits-box {
+            position: fixed;
+            bottom: 14px;
+            right: 18px;
+            font-size: 12px;
+            color: var(--accent);
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            letter-spacing: 1px;
+            opacity: 0.7;
+        }
+
+        /* ── Tooltip ── */
+        [data-tip] { position: relative; }
+        [data-tip]:hover::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: calc(100% + 5px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000;
+            color: var(--text);
+            font-size: 9px;
+            padding: 3px 7px;
+            border-radius: 4px;
+            white-space: nowrap;
+            pointer-events: none;
+            border: 1px solid var(--border2);
+            z-index: 99;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <h1>Coordinate Finder</h1>
+        <span class="version-badge">v8</span>
+        <div class="header-right">
+            <span id="cursorDisplay">X: — Y: —</span>
+            <span id="zoomDisplay">Zoom: 100%</span>
+            <span>🖱 Wheel: Zoom &nbsp;|&nbsp; Right-drag: Pan &nbsp;|&nbsp; Right-click point: Delete</span>
+            <span class="active-group-label">● <span id="activeGroupName">Default</span></span>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Controls -->
+        <div id="controls">
+            <div class="ctrl-group">
+                <label class="ctrl-label">Images:</label>
+                <input type="file" id="imageLoader" multiple>
+            </div>
+            <div class="ctrl-divider"></div>
+            <div class="ctrl-group">
+                <label class="ctrl-label">Canvas:</label>
+                <input type="number" id="cw" value="1000" style="width:54px">
+                <span style="color:var(--muted)">×</span>
+                <input type="number" id="ch" value="1000" style="width:54px">
+                <button class="btn btn-ghost" onclick="resizeCanvas()">Resize</button>
+                <button class="btn btn-ghost" onclick="resetView()">Reset View</button>
+            </div>
+            <div class="ctrl-divider"></div>
+            <div class="ctrl-group snap-group">
+                <label><input type="checkbox" id="snapToggle"> Snap</label>
+                <input type="number" id="snapSize" value="10" style="width:42px" title="Grid size">px
+                <label><input type="checkbox" id="showGrid"> Grid</label>
+            </div>
+            <div class="ctrl-divider"></div>
+            <div class="ctrl-group">
+                <button class="btn btn-success" onclick="addGroup()">+ Add Group</button>
+                <label><input type="checkbox" id="connectPoints" checked onchange="draw()"> Connect</label>
+            </div>
+            <div class="ctrl-divider"></div>
+            <div class="ctrl-group" style="margin-left:auto;">
+                <button class="btn btn-ghost" onclick="undo()" data-tip="Undo (Ctrl+Z)">↩ Undo</button>
+                <button class="btn btn-ghost" onclick="redo()" data-tip="Redo (Ctrl+Y)">↪ Redo</button>
+                <button class="btn btn-amber" onclick="clearActive()" data-tip="Clear active group's points">Clear Active</button>
+                <button class="btn btn-danger" onclick="clearAll()" data-tip="Clear ALL groups">Clear All</button>
+                <button class="btn btn-ghost" onclick="exportSession()" data-tip="Save session as JSON">⬇ Export</button>
+                <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()" data-tip="Load session JSON">⬆ Import</button>
+                <input type="file" id="importFile" accept=".json" style="display:none" onchange="importSession(this)">
+            </div>
+        </div>
+
+        <!-- Workspace -->
+        <div class="workspace-wrapper">
+            <div class="workspace">
+                <div id="corner"></div>
+                <canvas id="rX" height="36"></canvas>
+                <canvas id="rY" width="36"></canvas>
+                <canvas id="canvas"></canvas>
+            </div>
+            <div class="side-panel">
+                <div class="panel-box">
+                    <div class="panel-title" style="color:var(--green)">Coord Groups</div>
+                    <div id="groupList"></div>
+                </div>
+                <div class="panel-box">
+                    <div class="panel-title" style="color:var(--accent)">Image Layers</div>
+                    <div id="imageList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Output -->
+        <div class="output-wrap">
+            <div id="output">// Select a group to see output</div>
+            <button class="btn btn-ghost" id="copyBtn" onclick="copyOutput()" style="font-size:10px; padding:4px 9px;">⎘ Copy</button>
+        </div>
+    </div>
+
+    <div class="credits-box">Swartzz</div>
+
+    <script>
+        /* SECRET SIGNATURE
+           me: Swartzz :D
+        */
+
+        const canvas    = document.getElementById("canvas");
+        const ctx       = canvas.getContext("2d");
+        const rX        = document.getElementById("rX");
+        const rY        = document.getElementById("rY");
+        const output    = document.getElementById("output");
+        const imageListEl = document.getElementById("imageList");
+        const groupListEl = document.getElementById("groupList");
+
+        let images      = JSON.parse(localStorage.getItem('swartzz_imgs'))   || [];
+        let groups      = JSON.parse(localStorage.getItem('swartzz_groups')) ||
+                          [{ id: 1, name: 'Default', points: [], redo: [], scale: 1.0, offsetX: 0, offsetY: 0 }];
+        let activeGroupId = groups[0].id;
+        let loadedImages  = {};
+        let camera        = { x: 0, y: 0, zoom: 1 };
+        let isPanning     = false;
+        let startPan      = { x: 0, y: 0 };
+
+        // ── Persistence ──────────────────────────────────────────────
+        function save() {
+            localStorage.setItem('swartzz_imgs',   JSON.stringify(images));
+            localStorage.setItem('swartzz_groups', JSON.stringify(groups));
+        }
+
+        // ── Groups ───────────────────────────────────────────────────
+        function addGroup() {
+            const name = prompt("Group name:", "New Group");
+            if (!name) return;
+            const g = { id: Date.now(), name, points: [], redo: [], scale: 1.0, offsetX: 0, offsetY: 0 };
+            groups.push(g);
+            activeGroupId = g.id;
+            save(); renderGroups(); draw();
+        }
+
+        function deleteGroup(id) {
+            if (groups.length <= 1) { alert("Can't delete the last group."); return; }
+            if (!confirm("Delete this group?")) return;
+            groups = groups.filter(g => g.id !== id);
+            // Reassign active before re-render
+            if (activeGroupId === id) activeGroupId = groups[0].id;
+            save(); renderGroups(); draw();
+        }
+
+        // BUG FIX: don't zero-out valid numeric input mid-type
+        function updateGroupProp(id, prop, val) {
+            const g = groups.find(x => x.id === id);
+            if (!g) return;
+            const num = parseFloat(val);
+            if (isNaN(num)) return;          // don't update while user is mid-typing "-"
+            if (prop === 'scale' && num === 0) return;  // BUG FIX: prevent division by zero
+            g[prop] = num;
+            save(); draw();
+        }
+
+        function renderGroups() {
+            groupListEl.innerHTML = "";
+            groups.forEach(g => {
+                const div = document.createElement('div');
+                div.className = `item-card ${g.id === activeGroupId ? 'active' : ''}`;
+                div.onclick = (e) => {
+                    const tag = e.target.tagName;
+                    if (tag !== 'INPUT' && tag !== 'BUTTON') {
+                        activeGroupId = g.id;
+                        renderGroups(); draw();
+                    }
+                };
+                div.innerHTML = `
+                    <div class="item-card-name">
+                        <span>${g.name}</span>
+                        <span class="pts-badge">${g.points.length} pts</span>
+                    </div>
+                    <div class="card-row">
+                        <span class="card-label">Offset X</span>
+                        <input type="number" value="${g.offsetX}" style="width:44px"
+                            oninput="updateGroupProp(${g.id},'offsetX',this.value)">
+                        <span class="card-label">Y</span>
+                        <input type="number" value="${g.offsetY}" style="width:44px"
+                            oninput="updateGroupProp(${g.id},'offsetY',this.value)">
+                    </div>
+                    <div class="card-row">
+                        <span class="card-label">Scale</span>
+                        <input type="number" value="${g.scale}" step="0.1" min="0.01" style="width:52px"
+                            oninput="updateGroupProp(${g.id},'scale',this.value)">
+                        <button class="btn btn-danger" style="padding:2px 6px; margin-left:auto;"
+                            onclick="deleteGroup(${g.id})">Del</button>
+                    </div>`;
+                groupListEl.appendChild(div);
+            });
+            const active = groups.find(x => x.id === activeGroupId);
+            document.getElementById("activeGroupName").innerText = active ? active.name : "—";
+        }
+
+        // ── Canvas resize / view ──────────────────────────────────────
+        function resizeCanvas() {
+            canvas.width  = parseInt(document.getElementById("cw").value)  || 1000;
+            canvas.height = parseInt(document.getElementById("ch").value) || 1000;
+            rX.width  = canvas.width;
+            rY.height = canvas.height;
+            draw();
+        }
+        function resetView() { camera = { x: 0, y: 0, zoom: 1 }; draw(); }
+
+        // ── Zoom / Pan ────────────────────────────────────────────────
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const mX = e.clientX - rect.left, mY = e.clientY - rect.top;
+            const wX = (mX - camera.x) / camera.zoom, wY = (mY - camera.y) / camera.zoom;
+            camera.zoom *= e.deltaY > 0 ? 0.9 : 1.1;
+            camera.zoom  = Math.min(Math.max(0.05, camera.zoom), 20);
+            camera.x = mX - wX * camera.zoom;
+            camera.y = mY - wY * camera.zoom;
+            draw();
+        }, { passive: false });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 2) {
+                isPanning = true;
+                startPan = { x: e.clientX - camera.x, y: e.clientY - camera.y };
+            }
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (isPanning) {
+                camera.x = e.clientX - startPan.x;
+                camera.y = e.clientY - startPan.y;
+                draw();
+            }
+            // Live cursor display
+            const rect = canvas.getBoundingClientRect();
+            if (e.target === canvas) {
+                const wx = Math.round((e.clientX - rect.left - camera.x) / camera.zoom);
+                const wy = Math.round((e.clientY - rect.top  - camera.y) / camera.zoom);
+                document.getElementById("cursorDisplay").innerText = `X: ${wx}  Y: ${wy}`;
+            }
+        });
+        window.addEventListener('mouseup', () => isPanning = false);
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        // ── Snap helper ───────────────────────────────────────────────
+        function snap(v) {
+            if (!document.getElementById("snapToggle").checked) return v;
+            const sz = parseInt(document.getElementById("snapSize").value) || 10;
+            return Math.round(v / sz) * sz;
+        }
+
+        // ── Click to place point ──────────────────────────────────────
+        canvas.addEventListener("click", (e) => {
+            if (e.button !== 0) return;
+            const g = groups.find(x => x.id === activeGroupId);
+            if (!g) return;
+            const rect = canvas.getBoundingClientRect();
+            const worldX = (e.clientX - rect.left - camera.x) / camera.zoom;
+            const worldY = (e.clientY - rect.top  - camera.y) / camera.zoom;
+            // BUG FIX: guard against scale === 0
+            const sc = g.scale || 1;
+            const rawX = snap(Math.round((worldX - g.offsetX) / sc));
+            const rawY = snap(Math.round((worldY - g.offsetY) / sc));
+            g.points.push({ x: rawX, y: rawY });
+            g.redo = [];
+            save(); renderGroups(); draw();
+        });
+
+        // ── Right-click to delete nearest point ───────────────────────
+        canvas.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            if (isPanning) return;
+            const g = groups.find(x => x.id === activeGroupId);
+            if (!g || !g.points.length) return;
+            const rect = canvas.getBoundingClientRect();
+            const worldX = (e.clientX - rect.left - camera.x) / camera.zoom;
+            const worldY = (e.clientY - rect.top  - camera.y) / camera.zoom;
+            const sc = g.scale || 1;
+            let closest = -1, bestDist = Infinity;
+            g.points.forEach((p, i) => {
+                const vx = p.x * sc + g.offsetX;
+                const vy = p.y * sc + g.offsetY;
+                const d  = Math.hypot(vx - worldX, vy - worldY);
+                if (d < bestDist) { bestDist = d; closest = i; }
+            });
+            const threshold = 12 / camera.zoom;
+            if (closest !== -1 && bestDist <= threshold) {
+                g.redo.push(g.points.splice(closest, 1)[0]);
+                save(); renderGroups(); draw();
+            }
+        });
+
+        // ── Images ───────────────────────────────────────────────────
+        document.getElementById("imageLoader").addEventListener("change", function(e) {
+            for (let file of e.target.files) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const id = Date.now() + Math.random();
+                    images.push({ id, name: file.name, src: ev.target.result, x: 0, y: 0, scale: 1, opacity: 1 });
+                    loadImage(id, ev.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function loadImage(id, src) {
+            const img = new Image();
+            img.onload = () => { loadedImages[id] = img; renderImages(); draw(); };
+            img.src = src;
+        }
+
+        function renderImages() {
+            imageListEl.innerHTML = "";
+            images.forEach(img => {
+                const div = document.createElement('div');
+                div.className = "item-card";
+                div.innerHTML = `
+                    <div class="item-card-name">${img.name}</div>
+                    <div class="card-row">
+                        <span class="card-label">Scale</span>
+                        <input type="range" min="0.01" max="5" step="0.01" value="${img.scale}"
+                            oninput="updateImg(${img.id},'scale',this.value)" style="flex:1">
+                    </div>
+                    <div class="card-row">
+                        <span class="card-label">Opacity</span>
+                        <input type="range" min="0" max="1" step="0.05" value="${img.opacity}"
+                            oninput="updateImg(${img.id},'opacity',this.value)" style="flex:1">
+                    </div>
+                    <div class="card-row">
+                        <span class="card-label">Pos X</span>
+                        <input type="number" value="${img.x}" style="width:42px"
+                            oninput="updateImg(${img.id},'x',this.value)">
+                        <span class="card-label">Y</span>
+                        <input type="number" value="${img.y}" style="width:42px"
+                            oninput="updateImg(${img.id},'y',this.value)">
+                        <button class="btn btn-danger" style="padding:2px 6px; margin-left:auto;"
+                            onclick="removeImg(${img.id})">Del</button>
+                    </div>`;
+                imageListEl.appendChild(div);
+            });
+        }
+
+        function updateImg(id, p, v) {
+            const i = images.find(x => x.id === id);
+            if (i) { i[p] = parseFloat(v); save(); draw(); }
+        }
+        function removeImg(id) {
+            images = images.filter(i => i.id !== id);
+            save(); renderImages(); draw();
+        }
+
+        // ── Draw ─────────────────────────────────────────────────────
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawRulers();
+            document.getElementById("zoomDisplay").innerText = `Zoom: ${Math.round(camera.zoom * 100)}%`;
+
+            ctx.save();
+            ctx.translate(camera.x, camera.y);
+            ctx.scale(camera.zoom, camera.zoom);
+
+            // Optional grid
+            if (document.getElementById("showGrid").checked) {
+                const sz = parseInt(document.getElementById("snapSize").value) || 10;
+                ctx.strokeStyle = "#ccc";
+                ctx.lineWidth   = 0.5 / camera.zoom;
+                ctx.globalAlpha = 0.35;
+                for (let x = 0; x <= canvas.width;  x += sz) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+                for (let y = 0; y <= canvas.height; y += sz) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+                ctx.globalAlpha = 1;
+            }
+
+            // Images
+            images.forEach(i => {
+                const obj = loadedImages[i.id];
+                if (obj) {
+                    ctx.globalAlpha = i.opacity;
+                    ctx.drawImage(obj, i.x, i.y, obj.width * i.scale, obj.height * i.scale);
+                    ctx.globalAlpha = 1.0;
+                }
+            });
+
+            let finalOutput = "";
+            const connect = document.getElementById("connectPoints").checked;
+
+            groups.forEach(g => {
+                const sc  = g.scale || 1;
+                let xArr  = [], yArr = [], xyPair = [];
+
+                g.points.forEach((p, i) => {
+                    const visX = p.x * sc + g.offsetX;
+                    const visY = p.y * sc + g.offsetY;
+                    const isActive = g.id === activeGroupId;
+                    const r = 4 / camera.zoom;
+
+                    // Dot
+                    ctx.fillStyle = isActive ? "#ff4757" : "#555";
+                    ctx.beginPath(); ctx.arc(visX, visY, r, 0, Math.PI * 2); ctx.fill();
+
+                    // Connecting line
+                    if (connect && i > 0) {
+                        const px = g.points[i-1].x * sc + g.offsetX;
+                        const py = g.points[i-1].y * sc + g.offsetY;
+                        ctx.strokeStyle = isActive ? "#4f8ef7" : "#444";
+                        ctx.lineWidth   = 1 / camera.zoom;
+                        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(visX, visY); ctx.stroke();
+                    }
+
+                    // BUG FIX: white label with dark shadow for visibility on any image
+                    const fontSize = Math.max(9, 11 / camera.zoom);
+                    ctx.font      = `bold ${fontSize}px JetBrains Mono, monospace`;
+                    const lx      = visX + 6 / camera.zoom;
+                    const ly      = visY - 5 / camera.zoom;
+                    ctx.strokeStyle = "rgba(0,0,0,0.85)";
+                    ctx.lineWidth   = 3 / camera.zoom;
+                    ctx.lineJoin    = "round";
+                    ctx.strokeText(i + 1, lx, ly);
+                    ctx.fillStyle   = isActive ? "#fff" : "#bbb";
+                    ctx.fillText(i + 1, lx, ly);
+
+                    const outX = Math.round(visX), outY = Math.round(visY);
+                    xArr.push(outX); yArr.push(outY);
+                    xyPair.push(`${i+1}[${outX}, ${outY}]`);
+                });
+
+                if (g.id === activeGroupId) {
+                    let formattedPairs = "";
+                    for (let i = 0; i < xyPair.length; i += 2) {
+                        formattedPairs += `${xyPair[i].padEnd(18)}${xyPair[i+1] || ""}\n`;
+                        if ((i + 2) % 10 === 0) formattedPairs += "\n";
+                    }
+                    finalOutput = `// Group: ${g.name}\nint x[] = {${xArr.join(", ")}};\nint y[] = {${yArr.join(", ")}};\n\nxy = [x, y]\n${formattedPairs}`;
+                }
+            });
+
+            ctx.restore();
+            output.innerText = finalOutput || "// Select a group to see output";
+        }
+
+        // ── Rulers ───────────────────────────────────────────────────
+        function drawRulers() {
+            const cX = rX.getContext("2d"), cY = rY.getContext("2d");
+            cX.clearRect(0, 0, rX.width, rX.height);
+            cY.clearRect(0, 0, rY.width, rY.height);
+            cX.strokeStyle = cY.strokeStyle = "#3a3a42";
+            cX.fillStyle   = cY.fillStyle   = "#6b6b78";
+            cX.font = cY.font = "9px JetBrains Mono, monospace";
+
+            for (let i = 0; i <= canvas.width; i += 50) {
+                const sx = i * camera.zoom + camera.x;
+                if (sx >= 0 && sx <= rX.width) {
+                    cX.beginPath(); cX.moveTo(sx, 26); cX.lineTo(sx, 36); cX.stroke();
+                    if (i % 100 === 0) cX.fillText(i, sx + 2, 21);
+                }
+            }
+            for (let i = 0; i <= canvas.height; i += 50) {
+                const sy = i * camera.zoom + camera.y;
+                if (sy >= 0 && sy <= rY.height) {
+                    cY.beginPath(); cY.moveTo(26, sy); cY.lineTo(36, sy); cY.stroke();
+                    if (i % 100 === 0) cY.fillText(i, 2, sy + 11);
+                }
+            }
+        }
+
+        // ── Edit actions ─────────────────────────────────────────────
+        function undo() {
+            const g = groups.find(x => x.id === activeGroupId);
+            if (g && g.points.length) { g.redo.push(g.points.pop()); save(); draw(); renderGroups(); }
+        }
+        function redo() {
+            const g = groups.find(x => x.id === activeGroupId);
+            if (g && g.redo.length) { g.points.push(g.redo.pop()); save(); draw(); renderGroups(); }
+        }
+
+        // BUG FIX: separate clear active vs clear all
+        function clearActive() {
+            const g = groups.find(x => x.id === activeGroupId);
+            if (!g) return;
+            if (!confirm(`Clear all points in "${g.name}"?`)) return;
+            g.redo.push(...g.points.splice(0));
+            save(); renderGroups(); draw();
+        }
+        function clearAll() {
+            if (!confirm("Clear ALL points in every group?")) return;
+            groups.forEach(g => { g.redo.push(...g.points.splice(0)); });
+            save(); renderGroups(); draw();
+        }
+
+        // ── Copy output ──────────────────────────────────────────────
+        function copyOutput() {
+            const btn = document.getElementById("copyBtn");
+            navigator.clipboard.writeText(output.innerText).then(() => {
+                btn.innerText = "✓ Copied";
+                btn.classList.add("copied");
+                setTimeout(() => { btn.innerText = "⎘ Copy"; btn.classList.remove("copied"); }, 1500);
+            });
+        }
+
+        // ── Export / Import session ───────────────────────────────────
+        function exportSession() {
+            const data = JSON.stringify({ groups, images: images.map(i => ({ ...i, src: undefined })) }, null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const a    = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `cf-session-${Date.now()}.json`;
+            a.click();
+        }
+        function importSession(input) {
+            const file = input.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.groups) {
+                        groups = data.groups;
+                        activeGroupId = groups[0].id;
+                        save(); renderGroups(); draw();
+                    }
+                } catch { alert("Invalid session file."); }
+            };
+            reader.readAsText(file);
+            input.value = "";
+        }
+
+        // ── Keyboard shortcuts ────────────────────────────────────────
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+            if (e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) { e.preventDefault(); redo(); }
+        });
+
+        // ── Snap/grid reactivity ──────────────────────────────────────
+        document.getElementById("showGrid").addEventListener("change", draw);
+        document.getElementById("snapSize").addEventListener("input",  draw);
+
+        // ── Init ─────────────────────────────────────────────────────
+        window.onload = () => {
+            resizeCanvas();
+            images.forEach(img => loadImage(img.id, img.src));
+            renderGroups();
+            renderImages();
+        };
+    </script>
+</body>
+</html>
